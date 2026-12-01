@@ -2,25 +2,41 @@ import packageJson from './package.json';
 
 import type { ExpoConfig } from 'expo/config';
 
-const IS_DEV = process.env.APP_VARIANT === 'development';
+// ---- Project identity (updated by `yarn rename`) --------------------------
+const APP_NAME = 'expo-boilerplate';
+const APP_SLUG = 'expo-boilerplate';
+const BUNDLE_ID_BASE = 'com.anonymous.expoboilerplate';
+// ---------------------------------------------------------------------------
 
-const BUNDLE_IDENTIFIER = IS_DEV
-  ? 'com.anonymous.expoboilerplate.dev'
-  : 'com.anonymous.expoboilerplate';
+type Variant = 'development' | 'staging' | 'production';
+
+const VARIANT: Variant =
+  process.env.APP_VARIANT === 'development' ||
+  process.env.APP_VARIANT === 'staging'
+    ? process.env.APP_VARIANT
+    : 'production';
+
+const SUFFIX: Record<Variant, string> = {
+  development: '.dev',
+  staging: '.staging',
+  production: '',
+};
+const NAME_SUFFIX: Record<Variant, string> = {
+  development: ' (Dev)',
+  staging: ' (Staging)',
+  production: '',
+};
+
+const BUNDLE_IDENTIFIER = `${BUNDLE_ID_BASE}${SUFFIX[VARIANT]}`;
 
 const config: ExpoConfig = {
-  name: IS_DEV ? 'expo-boilerplate-dev' : 'expo-boilerplate',
-  slug: 'expo-boilerplate',
+  name: `${APP_NAME}${NAME_SUFFIX[VARIANT]}`,
+  slug: APP_SLUG,
+  scheme: `${APP_SLUG}${VARIANT === 'production' ? '' : `-${VARIANT}`}`,
   version: packageJson.version,
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
-  newArchEnabled: true,
-  splash: {
-    image: './assets/splash-icon.png',
-    resizeMode: 'contain',
-    backgroundColor: '#ffffff',
-  },
   ios: {
     supportsTablet: true,
     bundleIdentifier: BUNDLE_IDENTIFIER,
@@ -33,7 +49,9 @@ const config: ExpoConfig = {
     package: BUNDLE_IDENTIFIER,
   },
   extra: {
-    APP_VARIANT: process.env.APP_VARIANT,
+    APP_VARIANT: VARIANT,
+    // Filled in by `eas init`; required for push notifications.
+    eas: { projectId: process.env.EAS_PROJECT_ID },
   },
   runtimeVersion: {
     policy: 'sdkVersion',
@@ -49,6 +67,19 @@ const config: ExpoConfig = {
     'expo-build-properties',
     'expo-asset',
     'expo-font',
+    'expo-secure-store',
+    'expo-localization',
+    'expo-notifications',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        resizeMode: 'contain',
+        backgroundColor: '#ffffff',
+      },
+    ],
+    'expo-image',
+    'expo-status-bar',
   ],
 };
 
