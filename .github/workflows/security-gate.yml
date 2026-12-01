@@ -16,7 +16,7 @@ on:
   # Pushes to the long-lived branches only: every run bills at least a minute,
   # and feature branches are covered by the pull request job and the hooks.
   push:
-    branches: [update/boilerplate] # security-kit: long-lived branches
+    branches: [main] # security-kit: long-lived branches
 
 # Read-only: this gate only reads and judges. The sweep (security-sweep.yml)
 # is the job that writes.
