@@ -1,4 +1,5 @@
 #!/bin/sh
+. "$(dirname "$0")/_env.sh"
 yarn lint-staged
 yarn security:check
 yarn typecheck
