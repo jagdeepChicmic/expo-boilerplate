@@ -1,127 +1,188 @@
 # 🚀 Expo Boilerplate
 
-A production-ready Expo boilerplate built with best practices for scalable React Native development. This setup includes:
+An opinionated Expo (SDK 58 · React Native 0.88 · React 19 · New Architecture) starter with auth, theming, localization, testing and CI already wired up.
 
-- 🧭 React Navigation
-- 🧠 Redux Toolkit for state management
-- 🌐 Localization with i18n
-- 🎨 Theming with light/dark support
-- 🧹 ESLint + Prettier for consistent code quality
-- 🐶 Husky + Commitlint for Git commit standards
-- 🖼️ Built-in support for SVGs, images, and custom fonts
-- 🌱 .env file support with dev/prod app variants
+| Area          | What's included                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| Navigation    | React Navigation 7 (native stack + bottom tabs), typed routes, auth-gated stacks                     |
+| State         | Redux Toolkit + RTK Query, `redux-persist` backed by **MMKV**                                        |
+| Auth          | Login / Signup / Forgot password, token in **expo-secure-store**, automatic logout on 401            |
+| i18n          | `i18next` + `expo-localization` (English, Hindi), remembers the user's choice                        |
+| Theming       | Light / dark / device, typed theme colors                                                            |
+| UI helpers    | Toast, offline banner, `AppImage` (expo-image), `AppList` (FlashList), Reanimated, Gesture Handler   |
+| Notifications | `usePushNotifications` hook (permission, Expo push token, foreground handler)                        |
+| Quality       | ESLint (whole repo) + Prettier, Husky + lint-staged + Commitlint, TypeScript strict, Jest, SonarQube |
+| Delivery      | `app.config.ts` with development / staging / production variants, `eas.json`, GitHub Actions CI      |
 
 ---
 
-## 🚀 Getting Started
+## Getting started
 
-### 1. Create a New Project from This Template
-
-You can initialize a new Expo project using this boilerplate:
+Requires **Node ≥ 22.13** (see `.nvmrc`) and **Yarn 1**.
 
 ```bash
+# 1. create a project from the template
 npx create-expo-app my-app --template https://github.com/harjot339/expo-boilerplate
-```
 
-### 2. Install Dependencies
-
-```bash
+# 2. install
 yarn
-```
 
-### 3.Start the Development Server
+# 3. environment
+cp .env.example .env
 
-```bash
+# 4. rename the project (name, slug, bundle id)
+yarn rename --name "My App" --slug my-app --bundle com.company.myapp
+
+# 5. build a dev client (needed: the app uses native modules, Expo Go will not work)
+yarn ios        # or: yarn android
 yarn start
 ```
 
-## 🌱 Environment Setup <code>(.env)</code>
+> ⚠️ Review the repository before you trust it. This template once shipped obfuscated code hidden in `metro.config.js`;
+> `yarn security:check` now guards against that (see [Security](#security)).
 
-#### This project uses environment variables to configure build-time options for different environments (e.g., development and production).
+## Scripts
 
-### 1. Copy .env.example and create your environment file:
+| Script                                           | Purpose                                                  |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| `yarn start` / `yarn start:staging`              | Start Metro (development / staging variant)              |
+| `yarn ios` / `yarn android`                      | Build & run the dev client                               |
+| `yarn lint` / `yarn lint:ci`                     | ESLint over the **entire repo** (with / without `--fix`) |
+| `yarn typecheck`                                 | `tsc --noEmit`                                           |
+| `yarn test` / `yarn test:watch` / `yarn test:ci` | Jest (`test:ci` also writes coverage)                    |
+| `yarn format` / `yarn format:check`              | Prettier                                                 |
+| `yarn doctor`                                    | `expo-doctor` dependency / config health check           |
+| `yarn security:check`                            | Scan config files for hidden or obfuscated code          |
+| `yarn rename`                                    | Rename the project (see below)                           |
+| `yarn sonar:up` / `sonar:scan` / `sonar:down`    | Local SonarQube (see below)                              |
 
-```bash
-cp .env.example .env
-```
+Git hooks (Husky): **pre-commit** → lint-staged + security check + typecheck · **commit-msg** → Conventional Commits · **pre-push** → tests.
 
-### 2. Define your variables:
+## Environment variables & app variants
 
-```bash
-APP_VARIANT=development
-# Add more variables as needed
-```
+`.env` (git-ignored; copy from `.env.example`):
 
-### 3. Access env variables in your code using:
+| Variable                   | Description                                                                         |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_API_BASE_URL` | API base URL. `EXPO_PUBLIC_*` is inlined in the bundle — **never put secrets here** |
+| `APP_VARIANT`              | `development` \| `staging` \| `production`                                          |
+| `EAS_PROJECT_ID`           | From `eas init`; required for push tokens                                           |
+| `SONAR_*`                  | Local SonarQube ports / DB credentials                                              |
 
-```ts
-process.env.APP_VARIANT;
-```
+`app.config.ts` derives everything from `APP_VARIANT`, so the three variants can be installed side by side:
 
-## ⚙️ Dev/Prod Configuration via <code>app.config.ts</code>
+| Variant       | App name           | Bundle id / package         | URL scheme           |
+| ------------- | ------------------ | --------------------------- | -------------------- |
+| `development` | `My App (Dev)`     | `com.company.myapp.dev`     | `my-app-development` |
+| `staging`     | `My App (Staging)` | `com.company.myapp.staging` | `my-app-staging`     |
+| `production`  | `My App`           | `com.company.myapp`         | `my-app`             |
 
-#### This project uses dynamic configuration with app.config.ts, which switches between development and production setups based on the <code>APP_VARIANT</code> environment variable.
-
-```ts
-const IS_DEV = process.env.APP_VARIANT === 'development';
-
-const BUNDLE_IDENTIFIER = IS_DEV
-  ? 'com.anonymous.expoboilerplate.dev'
-  : 'com.anonymous.expoboilerplate';
-
-const config: ExpoConfig = {
-  name: IS_DEV ? 'expo-boilerplate-dev' : 'expo-boilerplate',
-  ...
-  ios: {
-    bundleIdentifier: BUNDLE_IDENTIFIER,
-  },
-  android: {
-    package: BUNDLE_IDENTIFIER,
-  },
-  extra: {
-    APP_VARIANT: process.env.APP_VARIANT,
-  },
-};
-```
-
-#### This allows you to:
-
-- Use different app names and bundle identifiers for dev/prod
-- Dynamically configure environment-specific settings
-- Keep a clean and scalable config structure
-
-## 📊 SonarQube Setup for Code Quality & Coverage
-
-### 1. Install Docker
-
-### 2. Install SonarScanner Globally
+### Renaming the project
 
 ```bash
-npm install -g sonar-scanner
+yarn rename --name "My App" --slug my-app --bundle com.company.myapp
 ```
 
-#### Verify installation
+Updates `package.json` and the identity constants at the top of `app.config.ts`. Afterwards run `eas init`, then
+`yarn prebuild` if you keep native folders.
+
+### Builds (EAS)
+
+`eas.json` defines three profiles that set `APP_VARIANT` for you:
 
 ```bash
-sonar-scanner -h
+eas build --profile development   # dev client, internal distribution
+eas build --profile staging       # internal distribution, "staging" update channel
+eas build --profile production    # store build, auto-incremented version
 ```
 
-### 3. Run SonarQube in Docker
+`runtimeVersion` (`policy: sdkVersion`) links a JavaScript bundle to the native binary it can run on. It only matters once
+you add `expo-updates` for OTA updates; until then it has no effect.
+
+## Project structure
+
+```
+App.tsx                  providers: gestures, safe area, Redux, persist, toast, offline banner
+app.config.ts            dynamic Expo config (variants)
+src/
+  components/            Button, Input, Header, ScreenWrapper, NetworkBanner, AppImage, AppList
+  hooks/                 useStyles, useTheme, useNetworkStatus, usePushNotifications ...
+  localization/          i18n setup + resources/{en,hi}.json
+  navigation/            RootNavigator (auth gate), MainTabs, typed routes
+  redux/
+    CommonReducer/       slice (theme, session) + thunks (signIn, signOut, restoreSession)
+    ApiReducer/          RTK Query endpoints (auth)
+    store/               store, api base query (Bearer header, 401 handling)
+  screens/               Login, Signup, ForgotPassword, Home, Profile, Onboarding
+  storage/               mmkv.ts (plain data) · secureStorage.ts (secrets)
+  theme/  utils/         colors, validation, constants, toast helper
+  __tests__/             Jest + Testing Library
+scripts/                 rename-project.js, check-suspicious-code.js
+```
+
+Path aliases (`@components`, `@redux`, `@hooks`, `@navigation`, `@storage`, …) are declared **once** in `tsconfig.json`.
+Metro resolves them natively; `package.json → jest.moduleNameMapper` mirrors them for tests. When you add an alias, update both.
+
+## Authentication & storage
+
+- The auth token is stored **only** in `expo-secure-store` (Keychain / Keystore) — see `src/storage/secureStorage.ts`.
+  `redux-persist` explicitly blacklists `userToken`.
+- Use the thunks, not the raw reducers: `signIn({ token, user })`, `signOut()`; `restoreSession()` runs once at startup
+  and the splash screen stays up until it finishes.
+- Requests send `Authorization: Bearer <token>`. A **401 while logged in** clears the secure token, logs the user out and
+  shows a toast; a 401 on the login request itself (bad credentials) does not.
+- MMKV (`src/storage/mmkv.ts`) is for non-sensitive data only (theme, language, cached UI state).
+
+## Localization
+
+Strings live in `src/localization/resources/*.json`; screens use `useTranslation()`. Validators return i18n **keys**
+(e.g. `validation.emailInvalid`) which the UI translates. To add a language: add `resources/xx.json`, register it in
+`src/localization/index.ts` (`SUPPORTED_LANGUAGES` + `resources`).
+
+## Push notifications
+
+`usePushNotifications()` requests permission and returns the Expo push token. It needs a **physical device**, an
+`EAS_PROJECT_ID`, and (Android) FCM credentials configured in EAS.
+
+## Testing
 
 ```bash
-docker-compose up
+yarn test            # Jest + @testing-library/react-native
+yarn test:ci         # with coverage (lcov, consumed by SonarQube)
 ```
 
-Access it at: http://localhost:9000
+Native modules that cannot run in Node are mocked in `jest.setup.ts` (secure-store, MMKV, netinfo, localization, toast,
+reanimated, dev plugins). Testing Library v14 is async — `await render(...)`, `await fireEvent.press(...)`.
 
-Default credentials: admin / admin (you’ll be prompted to change the password)
-
-### 4. After sonarqube is running properly on http://localhost:9000 , create a project locally, and note down the creds!
-
-### 5. To check the sonarqube coverage, you need to execute the below command with respect to the project created on step 4
+## SonarQube (code quality)
 
 ```bash
-sonar-scanner -Dsonar.projectKey=project-name -Dsonar.sources=. -Dsonar.host.url=http://localhost:9000 -Dsonar.token=project-token
+yarn sonar:up        # SonarQube + Postgres via docker-compose.yaml → http://localhost:9000 (admin / admin)
+# create a token: My Account → Security, then:
+export SONAR_TOKEN=<token>
+yarn sonar:scan      # runs tests with coverage and uploads the analysis (sonar-project.properties)
+yarn sonar:down
 ```
 
-### Note: Update project-token with the token generated after step 4
+Data is kept in Docker volumes. Change the default DB credentials in `.env` if you expose the server. On Linux set
+`vm.max_map_count=524288`.
+
+## Security
+
+- `yarn security:check` fails on very long lines and on `global[...]`, `eval`, `new Function`, `child_process` in root
+  config files. It runs in pre-commit and CI.
+- CI runs `yarn audit`; `package.json → resolutions` pins patched `minimatch` / `glob`.
+- Never commit `.env`, keystores or tokens. `EXPO_PUBLIC_*` values are public.
+
+## Upgrading Expo
+
+```bash
+yarn add expo@latest
+yarn expo install --fix
+yarn doctor && yarn typecheck && yarn lint:ci && yarn test
+```
+
+## Conventions
+
+Conventional Commits are enforced (`feat:`, `fix:`, `chore:` …). Code style is Prettier (2 spaces, single quotes,
+trailing commas); ESLint covers every file in the repo.
