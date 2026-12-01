@@ -53,9 +53,17 @@ const config: ExpoConfig = {
     // Filled in by `eas init`; required for push notifications.
     eas: { projectId: process.env.EAS_PROJECT_ID },
   },
-  runtimeVersion: {
-    policy: 'sdkVersion',
-  },
+  // OTA updates (expo-updates). A JS bundle is only delivered to builds with the
+  // same runtimeVersion, i.e. the same app `version` (bump it when native code changes).
+  // The update URL needs EAS_PROJECT_ID (run `eas init`); without it OTA stays off.
+  runtimeVersion: { policy: 'appVersion' },
+  updates: process.env.EAS_PROJECT_ID
+    ? {
+        url: `https://u.expo.dev/${process.env.EAS_PROJECT_ID}`,
+        checkAutomatically: 'ON_LOAD',
+        fallbackToCacheTimeout: 0,
+      }
+    : { enabled: false },
   experiments: { reactCompiler: true },
   plugins: [
     [

@@ -8,6 +8,7 @@ An opinionated Expo (SDK 58 · React Native 0.88 · React 19 · New Architecture
 | State         | Redux Toolkit + RTK Query, `redux-persist` backed by **MMKV**                                        |
 | Auth          | Login / Signup / Forgot password, token in **expo-secure-store**, automatic logout on 401            |
 | i18n          | `i18next` + `expo-localization` (English, Hindi), remembers the user's choice                        |
+| Forms         | `react-hook-form` + `zod` schemas (messages are i18n keys), `FormInput` component                    |
 | Theming       | Light / dark / device, typed theme colors                                                            |
 | UI helpers    | Toast, offline banner, `AppImage` (expo-image), `AppList` (FlashList), Reanimated, Gesture Handler   |
 | Notifications | `usePushNotifications` hook (permission, Expo push token, foreground handler)                        |
@@ -97,8 +98,12 @@ eas build --profile staging       # internal distribution, "staging" update chan
 eas build --profile production    # store build, auto-incremented version
 ```
 
-`runtimeVersion` (`policy: sdkVersion`) links a JavaScript bundle to the native binary it can run on. It only matters once
-you add `expo-updates` for OTA updates; until then it has no effect.
+### Over-the-air updates (expo-updates)
+
+`expo-updates` delivers JavaScript/asset fixes to installed apps without a store release. `runtimeVersion`
+(`policy: appVersion`) ties a bundle to the native binary it can run on: bump `version` in `package.json` whenever
+native code changes. OTA is **off** until you run `eas init` and set `EAS_PROJECT_ID` in `.env`; then publish with
+`eas update --channel staging` (channels match the build profiles in `eas.json`).
 
 ## Project structure
 
@@ -138,8 +143,8 @@ Metro resolves them natively; `package.json → jest.moduleNameMapper` mirrors t
 
 ## Localization
 
-Strings live in `src/localization/resources/*.json`; screens use `useTranslation()`. Validators return i18n **keys**
-(e.g. `validation.emailInvalid`) which the UI translates. To add a language: add `resources/xx.json`, register it in
+Strings live in `src/localization/resources/*.json`; screens use `useTranslation()`. Zod schemas (`src/utils/schemas.ts`) return i18n **keys**
+(e.g. `validation.emailInvalid`) which `FormInput` translates. To add a language: add `resources/xx.json`, register it in
 `src/localization/index.ts` (`SUPPORTED_LANGUAGES` + `resources`).
 
 ## Push notifications
