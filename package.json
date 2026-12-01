@@ -16,7 +16,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:ci": "jest --ci --coverage",
-    "security:check": "node scripts/check-suspicious-code.js",
+    "security:check": "sh scripts/security/check.sh",
     "rename": "node scripts/rename-project.js",
     "prepare": "husky",
     "sonar:up": "docker compose up -d",
@@ -24,7 +24,8 @@
     "sonar:scan": "yarn test:ci && sonar-scanner-npm",
     "doctor": "expo-doctor",
     "secrets:scan": "gitleaks git --redact --no-banner --verbose .",
-    "secrets:scan:staged": "sh scripts/secrets-scan-staged.sh"
+    "secrets:scan:staged": "sh scripts/secrets-scan-staged.sh",
+    "security:test": "node --test scripts/security/__tests__/*.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",

@@ -4,3 +4,5 @@ yarn lint-staged
 yarn security:check
 yarn secrets:scan:staged
 yarn typecheck
+
+sh scripts/security/check.sh

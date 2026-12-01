@@ -1,0 +1,344 @@
+name: Security sweep
+
+# The injected payload has come back more than once - by force-pushing a
+# branch, or by pushing commits that copy an existing commit's message - onto
+# branches nobody was watching. Each run:
+#
+#   1. branch-watch.sh  catches rewritten history: force-pushes, deleted
+#                       branches, and commits reusing a message to change
+#                       build-time files. The old tips are kept as backup refs.
+#   2. pr-watch.sh      checks recent merged pull requests against GitHub's own
+#                       record of them: a head branch rewritten after the merge
+#                       (and its code also put on the base), a merge dropped
+#                       from the base, commits re-created on the base.
+#   3. sweep.sh         checks EVERY branch and removes the payload where it is
+#                       in its known form.
+#   4. revert.sh        when a rewritten pull request's code (hidden code) reached
+#                       its base branch, opens a pull request reverting it for a
+#                       person to merge. If Actions may not open pull requests
+#                       here, pushes the revert straight onto the base instead
+#                       (repository variable SECURITY_REVERT_MODE: auto | pr | direct).
+#   5. opens an issue so a person knows at once: what was found, what the kit
+#      already did, and step by step what a person must do now (playbook.sh).
+#      GitHub emails the assignee and anyone in SECURITY_NOTIFY; with the SMTP
+#      secrets set, the same alert is also emailed to SECURITY_ALERT_EMAILS.
+#
+# A force-pushed branch need not carry this file, so a push on it may start
+# nothing; the schedule, which always runs from the default branch, is what
+# reaches every branch for sure.
+#
+#   schedule           every 2 hours, from the default branch. GitHub's Free
+#                      plan has 2,000 private-repo minutes a month for the
+#                      whole organisation and bills each run as at least a
+#                      minute: every 2 hours is ~360 runs a month (every 30
+#                      minutes would be ~1,440, every 15 ~2,880).
+#   push               on a push to ANY branch, but the job only runs (and only
+#                      costs minutes) for suspicious pushes: force-pushes, new
+#                      branches, build-file changes, every 10th push - and every
+#                      push to a long-lived branch. See "if:" on the job.
+#                      Fast path only: it runs when the pushed branch still
+#                      carries this file, so an attacker can switch it off on
+#                      their own branch - the schedule (always from the default
+#                      branch) remains the backstop. Whatever branch starts it,
+#                      the sweeper run is the default branch's copy.
+#   workflow_dispatch  on demand (Actions > Security sweep > Run workflow)
+#
+# The sweeper always comes from the default branch, and it never runs code
+# from the branches it inspects: sweep.sh reads them with git grep and cuts the
+# payload with perl. Its fixes are plain commits, never a force-push; pushes
+# made with this token do not start workflows, so the sweep cannot loop.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   SECURITY_ASSIGNEE        who the issue is assigned to (default: set by the security kit installer)
+#   SECURITY_SWEEP_DRY_RUN   "1" to report without committing (or tick "Dry run"
+#                            when starting it by hand)
+#   SECURITY_REVERT_MODE     auto (default) | pr | direct - see revert.sh
+#   SECURITY_NOTIFY          more people to alert, e.g. "@alice @bob @org/leads":
+#                            mentioned in the issue, so GitHub emails them too
+#   SECURITY_ALERT_EMAILS    optional: also send the alert by email to these
+#                            addresses (comma-separated), through your own mail
+#                            server - needs the three secrets below
+# Repository secrets (Settings > Secrets and variables > Actions > Secrets),
+# only for SECURITY_ALERT_EMAILS:
+#   SECURITY_SMTP_URL        e.g. smtps://smtp.gmail.com:465
+#   SECURITY_SMTP_USER       the mail account (also the sender)
+#   SECURITY_SMTP_PASSWORD   its password (Gmail: an app password)
+
+on:
+  push:
+    branches: ['**'] # security-kit: every branch
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: report only, change nothing (no fixes, no tips saved)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  sweep:
+    name: Sweep every branch
+    # Which pushes start a sweep (Run workflow always does; there is no schedule). A
+    # push that matches none of these is SKIPPED here - no runner, so it costs
+    # no Actions minutes:
+    #   - a push to a long-lived branch (the list is set by the installer)
+    #   - a force-push, or a new branch, on ANY branch
+    #   - a push whose commits touch build-time files: configs, package files,
+    #     lock files, hooks, workflows, scripts, .yml/.yaml/.sh/.mjs/.cjs, .npmrc,
+    #     .env, Dockerfile, Makefile (searched in the commit data GitHub sends
+    #     with the push; extensions are matched with the closing quote of the
+    #     file name, so an email like "a.sharma@" does not count as ".sh")
+    #   - every 10th push to any branch (run number ending in 0), as a backstop
+    # Installer: --push-sweep all puts "true" first (every push sweeps);
+    # --push-sweep long-lived limits the push trigger to the long-lived branches.
+    if: >-
+      github.event_name != 'push'
+      || contains(fromJSON('["update/boilerplate"]'), github.ref_name)
+      || github.event.forced
+      || github.event.created
+      || endsWith(format('{0}', github.run_number), '0')
+      || contains(toJSON(github.event.commits), 'config')
+      || contains(toJSON(github.event.commits), 'package')
+      || contains(toJSON(github.event.commits), 'lock')
+      || contains(toJSON(github.event.commits), 'rc"')
+      || contains(toJSON(github.event.commits), '.husky')
+      || contains(toJSON(github.event.commits), '.githooks')
+      || contains(toJSON(github.event.commits), '.github/')
+      || contains(toJSON(github.event.commits), 'scripts/')
+      || contains(toJSON(github.event.commits), '.yml"')
+      || contains(toJSON(github.event.commits), '.yaml"')
+      || contains(toJSON(github.event.commits), '.sh"')
+      || contains(toJSON(github.event.commits), '.npmrc"')
+      || contains(toJSON(github.event.commits), '/.env')
+      || contains(toJSON(github.event.commits), '".env')
+      || contains(toJSON(github.event.commits), 'dockerfile"')
+      || contains(toJSON(github.event.commits), 'makefile"')
+      || contains(toJSON(github.event.commits), '.mjs"')
+      || contains(toJSON(github.event.commits), '.cjs"')
+    # Per job, so a skipped push run never queues behind or cancels a real one.
+    concurrency:
+      group: security-sweep
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the default branch (the sweeper)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      # The sweeper lives in the repository it guards, so first make sure it
+      # has not been tampered with: the payload hides after long blank runs
+      # or in packed lines. Checked with grep and awk only.
+      - name: Verify the sweeper before running it
+        id: verify
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSHED: ${{ github.ref_name }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          # Not merged into the default branch yet (a push before its PR lands):
+          # nothing to run, and nothing wrong.
+          if [ ! -f scripts/security/sweep.sh ]; then
+            echo "::notice::The sweep is not on the default branch yet - skipped."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A push to another branch runs THAT branch's copy of this file, with
+          # the default branch's scripts. If the two copies differ (a kit
+          # upgrade not merged yet, an old branch, or an edited copy), they may
+          # not fit together: skip, and leave the branch to the schedule.
+          if [ "$EVENT" = "push" ] && [ "$PUSHED" != "$DEFAULT" ]; then
+            git fetch -q --no-tags origin "$GITHUB_SHA" 2>/dev/null || true
+            if ! git show "$GITHUB_SHA:.github/workflows/security-sweep.yml" 2>/dev/null \
+                 | cmp -s - .github/workflows/security-sweep.yml; then
+              echo "::notice::$PUSHED carries a different security-sweep.yml than $DEFAULT - this push run is skipped; the scheduled sweep covers the branch."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          if [ -f scripts/security/playbook.sh ]; then
+            if grep -qE '[^[:blank:]][[:blank:]]{150,}[^[:blank:]]' scripts/security/playbook.sh \
+               || awk 'length($0) > 1000 { bad = 1 } END { exit !bad }' scripts/security/playbook.sh; then
+              echo "::error::scripts/security/playbook.sh carries hidden or packed code - the sweeper itself is compromised"
+              exit 1
+            fi
+          else
+            echo "::notice::playbook.sh not on $DEFAULT yet - issues without the step-by-step section."
+          fi
+          for f in scripts/security/sweep.sh scripts/security/branch-watch.sh scripts/security/pr-watch.sh scripts/security/revert.sh scripts/security/lib.sh .github/workflows/security-sweep.yml; do
+            if [ ! -f "$f" ]; then
+              echo "::error::$f is missing from the default branch - the sweeper was tampered with"
+              exit 1
+            fi
+            if grep -qE '[^[:blank:]][[:blank:]]{150,}[^[:blank:]]' "$f" \
+               || awk 'length($0) > 1000 { bad = 1 } END { exit !bad }' "$f"; then
+              echo "::error::$f carries hidden or packed code - the sweeper itself is compromised"
+              exit 1
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      # Branches, plus the tips remembered last run and their backups.
+      - name: Fetch every branch
+        if: steps.verify.outputs.ready == 'true'
+        run: |
+          git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*' \
+            '+refs/security-sweep/*:refs/security-sweep/*'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Watch for rewritten history
+        if: steps.verify.outputs.ready == 'true'
+        id: watch
+        env:
+          SWEEP_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SWEEP_DRY_RUN: ${{ inputs.dry_run && '1' || vars.SECURITY_SWEEP_DRY_RUN || '0' }}
+        run: |
+          status=0
+          sh scripts/security/branch-watch.sh check "$RUNNER_TEMP/watch-report.md" || status=$?
+          cat "$RUNNER_TEMP/watch-report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "found=$([ "$status" -eq 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+
+      - name: Check merged pull requests
+        if: steps.verify.outputs.ready == 'true'
+        id: prs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SWEEP_DRY_RUN: ${{ inputs.dry_run && '1' || vars.SECURITY_SWEEP_DRY_RUN || '0' }}
+          SECURITY_REVERT_LIST: ${{ runner.temp }}/reverts.tsv
+        run: |
+          status=0
+          sh scripts/security/pr-watch.sh "$RUNNER_TEMP/pr-report.md" || status=$?
+          cat "$RUNNER_TEMP/pr-report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "found=$([ "$status" -eq 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+
+      - name: Sweep
+        if: steps.verify.outputs.ready == 'true'
+        id: sweep
+        env:
+          SWEEP_DRY_RUN: ${{ inputs.dry_run && '1' || vars.SECURITY_SWEEP_DRY_RUN || '0' }}
+        run: |
+          status=0
+          sh scripts/security/sweep.sh "$RUNNER_TEMP/sweep-report.md" || status=$?
+          cat "$RUNNER_TEMP/sweep-report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "found=$([ "$status" -eq 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+
+      # After the sweep, so the revert includes its fix commits on the same files.
+      - name: Revert code from rewritten pull requests
+        if: steps.verify.outputs.ready == 'true' && steps.prs.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SWEEP_DRY_RUN: ${{ inputs.dry_run && '1' || vars.SECURITY_SWEEP_DRY_RUN || '0' }}
+          SECURITY_REVERT_MODE: ${{ vars.SECURITY_REVERT_MODE || 'auto' }}
+        run: |
+          sh scripts/security/revert.sh "$RUNNER_TEMP/reverts.tsv" "$RUNNER_TEMP/revert-report.md" || true
+          cat "$RUNNER_TEMP/revert-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # After the sweep, so its own fixes are the new normal, not a rewrite.
+      - name: Remember the branch tips
+        if: steps.verify.outputs.ready == 'true'
+        env:
+          SWEEP_DRY_RUN: ${{ inputs.dry_run && '1' || vars.SECURITY_SWEEP_DRY_RUN || '0' }}
+        run: |
+          git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          sh scripts/security/branch-watch.sh save
+
+      # GitHub emails the assignee and pushes it to the GitHub mobile app.
+      # A finding that is still there on the next run (one the sweep cannot
+      # fix on its own) is reported once, not on every run.
+      - name: Open an issue
+        id: issue
+        if: steps.watch.outputs.found == 'true' || steps.prs.outputs.found == 'true' || steps.sweep.outputs.found == 'true' || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: ${{ vars.SECURITY_ASSIGNEE || 'jagdeepChicmic' }}
+          NOTIFY: ${{ vars.SECURITY_NOTIFY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          {
+            if [ "${{ steps.watch.outputs.found }}" = "true" ]; then cat "$RUNNER_TEMP/watch-report.md"; echo; fi
+            if [ "${{ steps.prs.outputs.found }}" = "true" ]; then cat "$RUNNER_TEMP/pr-report.md"; echo; fi
+            if [ -s "$RUNNER_TEMP/revert-report.md" ]; then cat "$RUNNER_TEMP/revert-report.md"; echo; fi
+            if [ "${{ steps.sweep.outputs.found }}" = "true" ]; then cat "$RUNNER_TEMP/sweep-report.md"; fi
+          } > "$report" 2>/dev/null || true
+          if [ ! -s "$report" ]; then
+            printf '## Security sweep could not run\n\nThe sweeper failed before finishing - see the run log. If it stopped at "Verify the sweeper", the default branch itself carries injected code.\n' > "$report"
+          fi
+          # Commit ids make every fix its own report; an unfixable finding
+          # that stays the same keeps the same fingerprint.
+          fingerprint=$(sha256sum "$report" | cut -c1-16)
+          gh label create security-sweep --color B60205 \
+            --description "Found by the security sweep" 2>/dev/null || true
+          if gh issue list --state open --label security-sweep --search "$fingerprint in:body" \
+               --json number --jq '.[].number' | grep -q .; then
+            echo "Already reported in an open issue (fingerprint $fingerprint)."
+            exit 0
+          fi
+          {
+            [ -f scripts/security/playbook.sh ] && sh scripts/security/playbook.sh "$report" || true
+            cat "$report"
+            [ -n "$NOTIFY" ] && printf '\ncc %s\n' "$NOTIFY"
+            printf '\n---\n[Sweep run](%s) · fingerprint `%s`\n' "$RUN_URL" "$fingerprint"
+          } > "$RUNNER_TEMP/issue.md"
+          what="injected code found"
+          [ "${{ steps.watch.outputs.found }}" = "true" ] && what="rewritten history"
+          [ "${{ steps.prs.outputs.found }}" = "true" ] && what="merged pull request rewritten"
+          [ "${{ steps.watch.outputs.found }}" = "true" ] && [ "${{ steps.sweep.outputs.found }}" = "true" ] \
+            && what="rewritten history and injected code"
+          title="Security sweep: $what - $(date -u '+%Y-%m-%d %H:%M') UTC"
+          url=$(gh issue create --title "$title" --label security-sweep --assignee "$ASSIGNEE" \
+                  --body-file "$RUNNER_TEMP/issue.md" \
+                || gh issue create --title "$title" --label security-sweep --body-file "$RUNNER_TEMP/issue.md")
+          echo "$url"
+          { echo "url=$url"; echo "title=$title"; } >> "$GITHUB_OUTPUT"
+
+      # Optional: the same alert by email, through your own mail server (curl's
+      # SMTP - no third-party action). Skipped unless the secrets are set.
+      - name: Email the alert
+        if: steps.issue.outputs.url != ''
+        continue-on-error: true
+        env:
+          TO: ${{ vars.SECURITY_ALERT_EMAILS }}
+          SMTP_URL: ${{ secrets.SECURITY_SMTP_URL }}
+          SMTP_USER: ${{ secrets.SECURITY_SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SECURITY_SMTP_PASSWORD }}
+          URL: ${{ steps.issue.outputs.url }}
+          TITLE: ${{ steps.issue.outputs.title }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$TO" ] || [ -z "$SMTP_URL" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASSWORD" ]; then
+            echo "Email not set up (SECURITY_ALERT_EMAILS + SECURITY_SMTP_* secrets) - GitHub's own issue email was sent."
+            exit 0
+          fi
+          mail="$RUNNER_TEMP/mail.txt"
+          rcpt=""
+          {
+            printf 'From: Security sweep <%s>\r\n' "$SMTP_USER"
+            printf 'To: %s\r\n' "$TO"
+            printf 'Subject: [%s] %s\r\n' "$REPO" "$TITLE"
+            printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
+            printf 'The security sweep found something in %s.\n\nOpen the issue for the full steps: %s\n\n' "$REPO" "$URL"
+            sed 's/\r$//' "$RUNNER_TEMP/issue.md"
+          } > "$mail"
+          for a in $(printf '%s' "$TO" | tr ',;' '  '); do rcpt="$rcpt --mail-rcpt $a"; done
+          # shellcheck disable=SC2086
+          curl -sS --ssl-reqd --url "$SMTP_URL" --user "$SMTP_USER:$SMTP_PASSWORD" \
+            --mail-from "$SMTP_USER" $rcpt --upload-file "$mail"
+          echo "Emailed: $TO"
+
+      # A red run as well: GitHub also emails about failed workflow runs.
+      - name: Fail the run when something was found
+        if: steps.watch.outputs.found == 'true' || steps.prs.outputs.found == 'true' || steps.sweep.outputs.found == 'true'
+        run: |
+          echo "::error::Rewritten history or injected code found - see the issue and the run summary."
+          exit 1
