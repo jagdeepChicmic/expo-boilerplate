@@ -20,6 +20,9 @@ const password = z
   .regex(/[A-Za-z]/, 'validation.passwordWeak')
   .regex(/[0-9]/, 'validation.passwordWeak');
 
+export const forgotPasswordSchema = z.object({ email });
+export type ForgotPasswordForm = z.infer<typeof forgotPasswordSchema>;
+
 export const loginSchema = z.object({ email, password });
 export type LoginForm = z.infer<typeof loginSchema>;
 
