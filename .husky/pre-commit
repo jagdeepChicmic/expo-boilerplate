@@ -1,2 +1,8 @@
 #!/bin/sh
-yarn lint
+. "$(dirname "$0")/_env.sh"
+yarn lint-staged
+yarn security:check
+yarn secrets:scan:staged
+yarn typecheck
+
+sh scripts/security/check.sh

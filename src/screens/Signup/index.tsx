@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   Keyboard,
@@ -10,24 +10,21 @@ import {
 } from 'react-native';
 
 import Button from '@components/Button';
-import Input from '@components/Input';
+import FormInput from '@components/FormInput';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
-import { ROUTES } from '../../navigation/constants';
-import { RootStackParamList } from '../../navigation/types';
-import { loginUser } from '@redux/CommonReducer';
+import { ROUTES } from '@navigation/constants';
+import { RootStackParamList } from '@navigation/types';
+import { signIn } from '@redux/CommonReducer';
 import { useSignupMutation } from '@redux/ApiReducer';
 import { useAppDispatch } from '@redux/store';
 import { FONT } from '@utils/constants';
-import {
-  isValidEmail,
-  sanitizeEmail,
-  sanitizeName,
-  sanitizePassword,
-  validatePassword,
-} from '@utils/validation';
+import { SignupForm, signupSchema } from '@utils/schemas';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
 
@@ -35,102 +32,40 @@ type Props = NativeStackScreenProps<RootStackParamList, ROUTES.SIGNUP>;
 
 const SignupScreen = ({ navigation }: Props) => {
   const { dynamicStyles, Layout, Colors } = useStyles(styles);
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [signup, { isLoading }] = useSignupMutation();
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
-  const [touched, setTouched] = useState<{
-    name?: boolean;
-    email?: boolean;
-    password?: boolean;
-    confirmPassword?: boolean;
-  }>({});
+  const { control, handleSubmit, formState } = useForm<SignupForm>({
+    resolver: zodResolver(signupSchema),
+    mode: 'onTouched',
+    defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
+  });
 
-  const nameError = useMemo(() => {
-    if (!touched.name) return undefined;
-    const n = sanitizeName(name);
-    if (!n) return 'Name is required.';
-    return undefined;
-  }, [name, touched.name]);
-
-  const emailError = useMemo(() => {
-    if (!touched.email) return undefined;
-    const e = sanitizeEmail(email);
-    if (!e) return 'Email is required.';
-    if (!isValidEmail(e)) return 'Enter a valid email.';
-    return undefined;
-  }, [email, touched.email]);
-
-  const passwordError = useMemo(() => {
-    if (!touched.password) return undefined;
-    const p = sanitizePassword(password);
-    if (!p) return 'Password is required.';
-    return validatePassword(p);
-  }, [password, touched.password]);
-
-  const confirmPasswordError = useMemo(() => {
-    if (!touched.confirmPassword) return undefined;
-    const p = sanitizePassword(password);
-    const c = sanitizePassword(confirmPassword);
-    if (!c) return 'Confirm password is required.';
-    if (p !== c) return 'Passwords do not match.';
-    return undefined;
-  }, [confirmPassword, password, touched.confirmPassword]);
-
-  const canSubmit = useMemo(() => {
-    const n = sanitizeName(name);
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
-    const c = sanitizePassword(confirmPassword);
-    return (
-      !!n &&
-      !!e &&
-      isValidEmail(e) &&
-      !!p &&
-      !validatePassword(p) &&
-      !!c &&
-      p === c
-    );
-  }, [confirmPassword, email, name, password]);
-
-  const onSubmit = async () => {
+  const onSubmit = handleSubmit(async ({ name, email, password }) => {
     Keyboard.dismiss();
     setSubmitError(undefined);
-    setTouched({
-      name: true,
-      email: true,
-      password: true,
-      confirmPassword: true,
-    });
-    if (!canSubmit || isLoading) return;
-
-    const n = sanitizeName(name);
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
+    if (isLoading) return;
 
     try {
-      const res = await signup({ name: n, email: e, password: p }).unwrap();
+      const res = await signup({ name, email, password }).unwrap();
       if (res?.token) {
-        dispatch(loginUser({ token: res.token, user: res.user }));
+        await dispatch(signIn({ token: res.token, user: res.user })).unwrap();
         return;
       }
       navigation.navigate(ROUTES.LOGIN);
     } catch (err) {
       const message =
-        (err as { message?: string })?.message ||
-        'Unable to sign up. Please try again.';
+        (err as { message?: string })?.message || t('auth.signup.failed');
       setSubmitError(message);
     }
-  };
+  });
 
   return (
     <ScreenWrapper
       style={dynamicStyles.screen}
-      headerProps={{ title: 'Sign up' }}
+      headerProps={{ title: t('auth.signup.title') }}
     >
       <Pressable
         style={Layout.flex}
@@ -143,82 +78,64 @@ const SignupScreen = ({ navigation }: Props) => {
         >
           <View style={dynamicStyles.card}>
             <Text style={[dynamicStyles.title, { fontFamily: FONT.BOLD }]}>
-              Create account
+              {t('auth.signup.heading')}
             </Text>
             <Text
               style={[dynamicStyles.subtitle, { fontFamily: FONT.REGULAR }]}
             >
-              Sign up to get started
+              {t('auth.signup.subtitle')}
             </Text>
 
             <View style={dynamicStyles.form}>
-              <Input
-                accessibilityLabel="Name"
-                label="Name"
-                value={name}
-                onChangeText={text => {
-                  setName(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, name: true }))}
+              <FormInput
+                control={control}
+                name="name"
+                accessibilityLabel={t('fields.name')}
+                label={t('fields.name')}
+                onChangeText={() => setSubmitError(undefined)}
                 autoCapitalize="words"
                 textContentType="name"
                 returnKeyType="next"
-                error={nameError}
-                placeholder="Your name"
+                placeholder={t('fields.namePlaceholder')}
               />
 
-              <Input
-                accessibilityLabel="Email"
-                label="Email"
-                value={email}
-                onChangeText={text => {
-                  setEmail(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, email: true }))}
+              <FormInput
+                control={control}
+                name="email"
+                accessibilityLabel={t('fields.email')}
+                label={t('fields.email')}
+                onChangeText={() => setSubmitError(undefined)}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 returnKeyType="next"
-                error={emailError}
-                placeholder="you@example.com"
+                placeholder={t('fields.emailPlaceholder')}
               />
 
-              <Input
-                accessibilityLabel="Password"
-                label="Password"
-                value={password}
-                onChangeText={text => {
-                  setPassword(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, password: true }))}
+              <FormInput
+                control={control}
+                name="password"
+                accessibilityLabel={t('fields.password')}
+                label={t('fields.password')}
+                onChangeText={() => setSubmitError(undefined)}
                 secureTextEntry
                 textContentType="newPassword"
                 autoComplete="password-new"
                 returnKeyType="next"
-                error={passwordError}
-                placeholder="Create a password"
+                placeholder={t('fields.newPasswordPlaceholder')}
               />
 
-              <Input
-                accessibilityLabel="Confirm password"
-                label="Confirm password"
-                value={confirmPassword}
-                onChangeText={text => {
-                  setConfirmPassword(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() =>
-                  setTouched(t => ({ ...t, confirmPassword: true }))
-                }
+              <FormInput
+                control={control}
+                name="confirmPassword"
+                accessibilityLabel={t('fields.confirmPassword')}
+                label={t('fields.confirmPassword')}
+                onChangeText={() => setSubmitError(undefined)}
                 secureTextEntry
                 textContentType="newPassword"
                 returnKeyType="done"
-                error={confirmPasswordError}
-                placeholder="Re-enter password"
+                placeholder={t('fields.confirmPasswordPlaceholder')}
               />
 
               {!!submitError && (
@@ -231,22 +148,22 @@ const SignupScreen = ({ navigation }: Props) => {
               )}
 
               <Button
-                title="Sign up"
+                title={t('auth.signup.button')}
                 onPress={onSubmit}
                 loading={isLoading}
-                disabled={!canSubmit}
-                accessibilityLabel="Sign up"
+                disabled={!formState.isValid}
+                accessibilityLabel={t('auth.signup.button')}
               />
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Back to login"
+                accessibilityLabel={t('auth.signup.backToLogin')}
                 onPress={() => navigation.navigate(ROUTES.LOGIN)}
                 disabled={isLoading}
                 style={dynamicStyles.bottomLink}
               >
                 <Text style={[dynamicStyles.link, { fontFamily: FONT.MEDIUM }]}>
-                  Already have an account? Login
+                  {t('auth.signup.haveAccount')}
                 </Text>
               </Pressable>
             </View>

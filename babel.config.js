@@ -1,20 +1,5 @@
+// Path aliases (@components, @redux, ...) are defined once in tsconfig.json.
+// Metro/Expo resolves them natively; Jest maps them in package.json.
 module.exports = {
-  presets: ['babel-preset-expo'], // or '@babel/preset-env' etc.
-  plugins: [
-    [
-      'module-resolver',
-      {
-        root: ['./src'],
-        alias: {
-          '@components': './src/components',
-          '@screens': './src/screens',
-          '@utils': './src/utils',
-          '@assets': './assets',
-          '@theme': './src/theme',
-          '@redux': './src/redux',
-          '@hooks': './src/hooks',
-        },
-      },
-    ],
-  ],
+  presets: ['babel-preset-expo'],
 };

@@ -1,0 +1,8 @@
+node_modules
+assets
+ios
+android
+coverage
+yarn.lock
+.expo
+dist

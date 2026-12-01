@@ -1,50 +1,65 @@
 import { useEffect } from 'react';
 
-import { TextInput, TextStyle } from 'react-native';
-
+import NetworkBanner from '@components/NetworkBanner';
+import { restoreSession } from '@redux/CommonReducer';
 import { preloadFonts } from '@utils/constants';
 import { preloadImages } from '@utils/images';
 
 import RootNavigator from './src/navigation/RootNavigator';
-import store, { persistor } from './src/redux/store';
+import store, {
+  persistor,
+  useAppDispatch,
+  useAppSelector,
+} from './src/redux/store';
 import './src/localization';
 
 import * as SplashScreen from 'expo-splash-screen';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import Toast from 'react-native-toast-message';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 
 SplashScreen.preventAutoHideAsync();
-interface ExtendedText extends Text {
-  defaultProps: {
-    allowFontScaling: boolean;
-    style?: TextStyle;
-  };
-}
 
-interface ExtendedTextInput extends TextInput {
-  defaultProps: {
-    allowFontScaling: boolean;
-  };
-}
-export default function App() {
-  (Text as unknown as ExtendedText).defaultProps = { allowFontScaling: false };
-  (TextInput as unknown as ExtendedTextInput).defaultProps = {
-    allowFontScaling: false,
-  };
-  // Preload images and fonts before rendering the app
-  // This ensures that the app is ready to display content without a loading screen
+const AppContent = () => {
+  const dispatch = useAppDispatch();
+  const isAuthReady = useAppSelector(state => state.common.isAuthReady);
+
   useEffect(() => {
+    // Preload assets and restore the secure token before showing any UI,
+    // so a logged-in user never sees a flash of the login screen.
     (async () => {
-      await Promise.all([preloadImages(), preloadFonts()]);
+      await Promise.all([
+        preloadImages(),
+        preloadFonts(),
+        dispatch(restoreSession()),
+      ]);
       SplashScreen.hideAsync();
     })();
-  }, []);
+  }, [dispatch]);
+
+  if (!isAuthReady) return null;
 
   return (
-    <Provider store={store}>
-      <PersistGate persistor={persistor}>
-        <RootNavigator />
-      </PersistGate>
-    </Provider>
+    <>
+      <RootNavigator />
+      <NetworkBanner />
+      <Toast />
+    </>
+  );
+};
+
+export default function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <Provider store={store}>
+          <PersistGate persistor={persistor}>
+            <AppContent />
+          </PersistGate>
+        </Provider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

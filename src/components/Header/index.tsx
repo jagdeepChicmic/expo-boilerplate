@@ -6,6 +6,7 @@ import useStyles from '@hooks/useStyles';
 import { FONT } from '@utils/constants';
 
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_ROOT_ROUTE_NAMES } from '../../navigation/tabRoutes';
@@ -29,8 +30,9 @@ const Header = ({
   centerComponent,
   showBack,
   onBackPress,
-  accessibilityLabelBack = 'Go back',
+  accessibilityLabelBack,
 }: HeaderProps) => {
+  const { t } = useTranslation();
   const { dynamicStyles } = useStyles(styles);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -57,7 +59,7 @@ const Header = ({
           ) : shouldShowBack ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={accessibilityLabelBack}
+              accessibilityLabel={accessibilityLabelBack ?? t('common.goBack')}
               onPress={handleBack}
               hitSlop={10}
               style={dynamicStyles.backButton}
@@ -70,7 +72,7 @@ const Header = ({
               <Text
                 style={[dynamicStyles.backLabel, { fontFamily: FONT.MEDIUM }]}
               >
-                Back
+                {t('common.back')}
               </Text>
             </Pressable>
           ) : null}

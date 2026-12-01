@@ -1,0 +1,21 @@
+# Security kit allow-list: things the checks would block that this project
+# has reviewed and uses on purpose. One per line, written exactly as the
+# tripwire prints it when it blocks.
+#
+# The checks read the copy NEXT TO THEMSELVES. On GitHub that is the default
+# branch's copy, so a pull request cannot allow its own changes: add a line
+# here in a pull request of its own, reviewed like code.
+#
+#   script <package.json path> <hook>: <command>   an install-time script (prepare, postinstall, ...)
+#   config <path>                                  a config or hook may use child_process / createRequire / eval
+#   config-line <path>: <line>                     only that line may (the line without leading/trailing blanks);
+#                                                  the tripwire offers to add these itself when run in a terminal
+#   skip <path or folder/>                         the scanner skips it (for vendored, minified files);
+#                                                  the tripwire still checks it for hidden code
+#
+# Hidden code after long blank runs and packed lines in build files can never
+# be allowed.
+#
+# Always allowed, no line needed: "prepare": "husky" (or "husky install") and
+# "prepare": "git config core.hooksPath .githooks || exit 0" in the root package.json.
+

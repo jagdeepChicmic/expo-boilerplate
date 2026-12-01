@@ -1,0 +1,14 @@
+# gitleaks configuration - https://github.com/gitleaks/gitleaks
+title = "expo-boilerplate"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated / vendored output"
+paths = [
+  '''node_modules/''',
+  '''coverage/''',
+  '''\.expo/''',
+  '''yarn\.lock''',
+]

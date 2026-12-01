@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   Keyboard,
@@ -10,23 +10,21 @@ import {
 } from 'react-native';
 
 import Button from '@components/Button';
-import Input from '@components/Input';
+import FormInput from '@components/FormInput';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
-import { ROUTES } from '../../navigation/constants';
-import { RootStackParamList } from '../../navigation/types';
-import { loginUser } from '@redux/CommonReducer';
+import { ROUTES } from '@navigation/constants';
+import { RootStackParamList } from '@navigation/types';
+import { signIn } from '@redux/CommonReducer';
 import { useLoginMutation } from '@redux/ApiReducer';
 import { useAppDispatch } from '@redux/store';
 import { FONT } from '@utils/constants';
-import {
-  isValidEmail,
-  sanitizeEmail,
-  sanitizePassword,
-  validatePassword,
-} from '@utils/validation';
+import { LoginForm, loginSchema } from '@utils/schemas';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
 
@@ -34,62 +32,36 @@ type Props = NativeStackScreenProps<RootStackParamList, ROUTES.LOGIN>;
 
 const LoginScreen = ({ navigation }: Props) => {
   const { dynamicStyles, Layout, Colors } = useStyles(styles);
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [login, { isLoading }] = useLoginMutation();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
-  const [touched, setTouched] = useState<{
-    email?: boolean;
-    password?: boolean;
-  }>({});
+  const { control, handleSubmit, formState } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
+    defaultValues: { email: '', password: '' },
+  });
 
-  const emailError = useMemo(() => {
-    if (!touched.email) return undefined;
-    const e = sanitizeEmail(email);
-    if (!e) return 'Email is required.';
-    if (!isValidEmail(e)) return 'Enter a valid email.';
-    return undefined;
-  }, [email, touched.email]);
-
-  const passwordError = useMemo(() => {
-    if (!touched.password) return undefined;
-    const p = sanitizePassword(password);
-    if (!p) return 'Password is required.';
-    return validatePassword(p);
-  }, [password, touched.password]);
-
-  const canSubmit = useMemo(() => {
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
-    return !!e && isValidEmail(e) && !!p && !validatePassword(p);
-  }, [email, password]);
-
-  const onSubmit = async () => {
+  const onSubmit = handleSubmit(async values => {
     Keyboard.dismiss();
     setSubmitError(undefined);
-    setTouched({ email: true, password: true });
-    if (!canSubmit || isLoading) return;
-
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
+    if (isLoading) return;
 
     try {
-      const res = await login({ email: e, password: p }).unwrap();
-      dispatch(loginUser({ token: res.token, user: res.user }));
+      const res = await login(values).unwrap();
+      await dispatch(signIn({ token: res.token, user: res.user })).unwrap();
     } catch (err) {
       const message =
-        (err as { message?: string })?.message ||
-        'Unable to login. Please try again.';
+        (err as { message?: string })?.message || t('auth.login.failed');
       setSubmitError(message);
     }
-  };
+  });
 
   return (
     <ScreenWrapper
       style={dynamicStyles.screen}
-      headerProps={{ title: 'Login', showBack: false }}
+      headerProps={{ title: t('auth.login.title'), showBack: false }}
     >
       <Pressable
         style={Layout.flex}
@@ -102,48 +74,40 @@ const LoginScreen = ({ navigation }: Props) => {
         >
           <View style={dynamicStyles.card}>
             <Text style={[dynamicStyles.title, { fontFamily: FONT.BOLD }]}>
-              Welcome back
+              {t('auth.login.heading')}
             </Text>
             <Text
               style={[dynamicStyles.subtitle, { fontFamily: FONT.REGULAR }]}
             >
-              Sign in to continue
+              {t('auth.login.subtitle')}
             </Text>
 
             <View style={dynamicStyles.form}>
-              <Input
-                accessibilityLabel="Email"
-                label="Email"
-                value={email}
-                onChangeText={text => {
-                  setEmail(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, email: true }))}
+              <FormInput
+                control={control}
+                name="email"
+                accessibilityLabel={t('fields.email')}
+                label={t('fields.email')}
+                onChangeText={() => setSubmitError(undefined)}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 returnKeyType="next"
-                error={emailError}
-                placeholder="you@example.com"
+                placeholder={t('fields.emailPlaceholder')}
               />
 
-              <Input
-                accessibilityLabel="Password"
-                label="Password"
-                value={password}
-                onChangeText={text => {
-                  setPassword(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, password: true }))}
+              <FormInput
+                control={control}
+                name="password"
+                accessibilityLabel={t('fields.password')}
+                label={t('fields.password')}
+                onChangeText={() => setSubmitError(undefined)}
                 secureTextEntry
                 textContentType="password"
                 autoComplete="password"
                 returnKeyType="done"
-                error={passwordError}
-                placeholder="Your password"
+                placeholder={t('fields.passwordPlaceholder')}
               />
 
               {!!submitError && (
@@ -156,36 +120,36 @@ const LoginScreen = ({ navigation }: Props) => {
               )}
 
               <Button
-                title="Login"
+                title={t('auth.login.button')}
                 onPress={onSubmit}
                 loading={isLoading}
-                disabled={!canSubmit}
-                accessibilityLabel="Login"
+                disabled={!formState.isValid}
+                accessibilityLabel={t('auth.login.button')}
               />
 
               <View style={dynamicStyles.linksRow}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Forgot password"
+                  accessibilityLabel={t('auth.login.forgotPassword')}
                   onPress={() => navigation.navigate(ROUTES.FORGOT_PASSWORD)}
                   disabled={isLoading}
                 >
                   <Text
                     style={[dynamicStyles.link, { fontFamily: FONT.MEDIUM }]}
                   >
-                    Forgot password?
+                    {t('auth.login.forgotPassword')}
                   </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Go to signup"
+                  accessibilityLabel={t('auth.login.goToSignup')}
                   onPress={() => navigation.navigate(ROUTES.SIGNUP)}
                   disabled={isLoading}
                 >
                   <Text
                     style={[dynamicStyles.link, { fontFamily: FONT.MEDIUM }]}
                   >
-                    Create account
+                    {t('auth.login.createAccount')}
                   </Text>
                 </Pressable>
               </View>
