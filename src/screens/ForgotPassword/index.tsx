@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   Keyboard,
@@ -10,16 +10,18 @@ import {
 } from 'react-native';
 
 import Button from '@components/Button';
-import Input from '@components/Input';
+import FormInput from '@components/FormInput';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
 import { ROUTES } from '@navigation/constants';
 import { RootStackParamList } from '@navigation/types';
 import { useForgotPasswordMutation } from '@redux/ApiReducer';
 import { FONT } from '@utils/constants';
-import { isValidEmail, sanitizeEmail, validateEmail } from '@utils/validation';
+import { ForgotPasswordForm, forgotPasswordSchema } from '@utils/schemas';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
@@ -31,33 +33,22 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
 
-  const [email, setEmail] = useState('');
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
   const [success, setSuccess] = useState<string | undefined>(undefined);
-  const [touched, setTouched] = useState<{ email?: boolean }>({});
+  const { control, handleSubmit, formState } = useForm<ForgotPasswordForm>({
+    resolver: zodResolver(forgotPasswordSchema),
+    mode: 'onTouched',
+    defaultValues: { email: '' },
+  });
 
-  const emailError = useMemo(() => {
-    if (!touched.email) return undefined;
-    const key = validateEmail(email);
-    return key ? t(key) : undefined;
-  }, [email, touched.email, t]);
-
-  const canSubmit = useMemo(() => {
-    const e = sanitizeEmail(email);
-    return !!e && isValidEmail(e);
-  }, [email]);
-
-  const onSubmit = async () => {
+  const onSubmit = handleSubmit(async values => {
     Keyboard.dismiss();
-    setTouched({ email: true });
     setSubmitError(undefined);
     setSuccess(undefined);
-    if (!canSubmit || isLoading) return;
+    if (isLoading) return;
 
     try {
-      const res = await forgotPassword({
-        email: sanitizeEmail(email),
-      }).unwrap();
+      const res = await forgotPassword(values).unwrap();
       setSuccess(res?.message || t('auth.forgot.success'));
       setTimeout(() => navigation.navigate(ROUTES.LOGIN), 600);
     } catch (err) {
@@ -65,7 +56,7 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
         (err as { message?: string })?.message || t('auth.forgot.failed');
       setSubmitError(message);
     }
-  };
+  });
 
   return (
     <ScreenWrapper
@@ -92,22 +83,20 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
             </Text>
 
             <View style={dynamicStyles.form}>
-              <Input
+              <FormInput
+                control={control}
+                name="email"
                 accessibilityLabel={t('fields.email')}
                 label={t('fields.email')}
-                value={email}
-                onChangeText={text => {
-                  setEmail(text);
+                onChangeText={() => {
                   setSubmitError(undefined);
                   setSuccess(undefined);
                 }}
-                onBlur={() => setTouched({ email: true })}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 returnKeyType="done"
-                error={emailError}
                 placeholder={t('fields.emailPlaceholder')}
               />
 
@@ -129,7 +118,7 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
                 title={t('auth.forgot.button')}
                 onPress={onSubmit}
                 loading={isLoading}
-                disabled={!canSubmit}
+                disabled={!formState.isValid}
                 accessibilityLabel={t('auth.forgot.button')}
               />
 
