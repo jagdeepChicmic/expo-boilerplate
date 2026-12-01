@@ -1,5 +1,82 @@
 {
-    "translation": {
-        "HI": "नमस्ते"
+  "translation": {
+    "HI": "नमस्ते",
+    "common": {
+      "back": "वापस",
+      "goBack": "वापस जाएं"
+    },
+    "tabs": {
+      "home": "होम",
+      "profile": "प्रोफ़ाइल"
+    },
+    "fields": {
+      "name": "नाम",
+      "email": "ईमेल",
+      "password": "पासवर्ड",
+      "confirmPassword": "पासवर्ड की पुष्टि करें",
+      "namePlaceholder": "आपका नाम",
+      "emailPlaceholder": "you@example.com",
+      "passwordPlaceholder": "आपका पासवर्ड",
+      "newPasswordPlaceholder": "पासवर्ड बनाएं",
+      "confirmPasswordPlaceholder": "पासवर्ड दोबारा दर्ज करें"
+    },
+    "validation": {
+      "nameRequired": "नाम आवश्यक है।",
+      "emailRequired": "ईमेल आवश्यक है।",
+      "emailInvalid": "मान्य ईमेल दर्ज करें।",
+      "passwordRequired": "पासवर्ड आवश्यक है।",
+      "passwordMin": "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
+      "passwordWeak": "पासवर्ड में कम से कम एक अक्षर और एक संख्या होनी चाहिए।",
+      "confirmPasswordRequired": "पासवर्ड की पुष्टि आवश्यक है।",
+      "passwordMismatch": "पासवर्ड मेल नहीं खाते।"
+    },
+    "auth": {
+      "login": {
+        "title": "लॉगिन",
+        "heading": "वापसी पर स्वागत है",
+        "subtitle": "जारी रखने के लिए साइन इन करें",
+        "button": "लॉगिन",
+        "forgotPassword": "पासवर्ड भूल गए?",
+        "createAccount": "खाता बनाएं",
+        "goToSignup": "साइन अप पर जाएं",
+        "failed": "लॉगिन नहीं हो सका। कृपया पुनः प्रयास करें।"
+      },
+      "signup": {
+        "title": "साइन अप",
+        "heading": "खाता बनाएं",
+        "subtitle": "शुरू करने के लिए साइन अप करें",
+        "button": "साइन अप",
+        "haveAccount": "पहले से खाता है? लॉगिन करें",
+        "backToLogin": "लॉगिन पर वापस जाएं",
+        "failed": "साइन अप नहीं हो सका। कृपया पुनः प्रयास करें।"
+      },
+      "forgot": {
+        "title": "पासवर्ड रीसेट करें",
+        "heading": "पासवर्ड भूल गए",
+        "subtitle": "हम आपको रीसेट लिंक ईमेल करेंगे।",
+        "button": "रीसेट लिंक भेजें",
+        "success": "यदि आपका ईमेल मौजूद है, तो हमने रीसेट लिंक भेज दिया है।",
+        "failed": "रीसेट का अनुरोध नहीं हो सका। कृपया पुनः प्रयास करें।"
+      }
+    },
+    "home": {
+      "title": "होम",
+      "translate": "भाषा बदलें",
+      "changeTheme": "थीम बदलें",
+      "logout": "लॉगआउट",
+      "enableNotifications": "नोटिफिकेशन चालू करें",
+      "notificationsEnabled": "नोटिफिकेशन चालू हैं",
+      "notificationsDenied": "नोटिफिकेशन की अनुमति अस्वीकृत कर दी गई।"
+    },
+    "profile": {
+      "title": "प्रोफ़ाइल"
+    },
+    "errors": {
+      "generic": "कुछ गलत हो गया। कृपया पुनः प्रयास करें।",
+      "sessionExpired": "आपका सत्र समाप्त हो गया है। कृपया फिर से लॉगिन करें।"
+    },
+    "network": {
+      "offline": "आप ऑफ़लाइन हैं। कुछ सुविधाएँ काम नहीं करेंगी।"
     }
+  }
 }

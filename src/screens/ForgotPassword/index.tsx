@@ -13,13 +13,14 @@ import Button from '@components/Button';
 import Input from '@components/Input';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
-import { ROUTES } from '../../navigation/constants';
-import { RootStackParamList } from '../../navigation/types';
+import { ROUTES } from '@navigation/constants';
+import { RootStackParamList } from '@navigation/types';
 import { useForgotPasswordMutation } from '@redux/ApiReducer';
 import { FONT } from '@utils/constants';
-import { isValidEmail, sanitizeEmail } from '@utils/validation';
+import { isValidEmail, sanitizeEmail, validateEmail } from '@utils/validation';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
 
@@ -27,6 +28,7 @@ type Props = NativeStackScreenProps<RootStackParamList, ROUTES.FORGOT_PASSWORD>;
 
 const ForgotPasswordScreen = ({ navigation }: Props) => {
   const { dynamicStyles, Layout, Colors } = useStyles(styles);
+  const { t } = useTranslation();
   const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
 
   const [email, setEmail] = useState('');
@@ -36,11 +38,9 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
 
   const emailError = useMemo(() => {
     if (!touched.email) return undefined;
-    const e = sanitizeEmail(email);
-    if (!e) return 'Email is required.';
-    if (!isValidEmail(e)) return 'Enter a valid email.';
-    return undefined;
-  }, [email, touched.email]);
+    const key = validateEmail(email);
+    return key ? t(key) : undefined;
+  }, [email, touched.email, t]);
 
   const canSubmit = useMemo(() => {
     const e = sanitizeEmail(email);
@@ -58,12 +58,11 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
       const res = await forgotPassword({
         email: sanitizeEmail(email),
       }).unwrap();
-      setSuccess(res?.message || 'If your email exists, we sent a reset link.');
+      setSuccess(res?.message || t('auth.forgot.success'));
       setTimeout(() => navigation.navigate(ROUTES.LOGIN), 600);
     } catch (err) {
       const message =
-        (err as { message?: string })?.message ||
-        'Unable to request reset. Please try again.';
+        (err as { message?: string })?.message || t('auth.forgot.failed');
       setSubmitError(message);
     }
   };
@@ -71,7 +70,7 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
   return (
     <ScreenWrapper
       style={dynamicStyles.screen}
-      headerProps={{ title: 'Reset password' }}
+      headerProps={{ title: t('auth.forgot.title') }}
     >
       <Pressable
         style={Layout.flex}
@@ -84,18 +83,18 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
         >
           <View style={dynamicStyles.card}>
             <Text style={[dynamicStyles.title, { fontFamily: FONT.BOLD }]}>
-              Forgot password
+              {t('auth.forgot.heading')}
             </Text>
             <Text
               style={[dynamicStyles.subtitle, { fontFamily: FONT.REGULAR }]}
             >
-              We’ll email you a reset link.
+              {t('auth.forgot.subtitle')}
             </Text>
 
             <View style={dynamicStyles.form}>
               <Input
-                accessibilityLabel="Email"
-                label="Email"
+                accessibilityLabel={t('fields.email')}
+                label={t('fields.email')}
                 value={email}
                 onChangeText={text => {
                   setEmail(text);
@@ -109,7 +108,7 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
                 autoComplete="email"
                 returnKeyType="done"
                 error={emailError}
-                placeholder="you@example.com"
+                placeholder={t('fields.emailPlaceholder')}
               />
 
               {!!submitError && (
@@ -127,22 +126,22 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
               )}
 
               <Button
-                title="Send reset link"
+                title={t('auth.forgot.button')}
                 onPress={onSubmit}
                 loading={isLoading}
                 disabled={!canSubmit}
-                accessibilityLabel="Send reset link"
+                accessibilityLabel={t('auth.forgot.button')}
               />
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Back to login"
+                accessibilityLabel={t('auth.signup.backToLogin')}
                 onPress={() => navigation.navigate(ROUTES.LOGIN)}
                 disabled={isLoading}
                 style={dynamicStyles.bottomLink}
               >
                 <Text style={[dynamicStyles.link, { fontFamily: FONT.MEDIUM }]}>
-                  Back to login
+                  {t('auth.signup.backToLogin')}
                 </Text>
               </Pressable>
             </View>

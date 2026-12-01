@@ -1,5 +1,82 @@
 {
-    "translation": {
-        "HI": "Hiiii"
+  "translation": {
+    "HI": "Hiiii",
+    "common": {
+      "back": "Back",
+      "goBack": "Go back"
+    },
+    "tabs": {
+      "home": "Home",
+      "profile": "Profile"
+    },
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "namePlaceholder": "Your name",
+      "emailPlaceholder": "you@example.com",
+      "passwordPlaceholder": "Your password",
+      "newPasswordPlaceholder": "Create a password",
+      "confirmPasswordPlaceholder": "Re-enter password"
+    },
+    "validation": {
+      "nameRequired": "Name is required.",
+      "emailRequired": "Email is required.",
+      "emailInvalid": "Enter a valid email.",
+      "passwordRequired": "Password is required.",
+      "passwordMin": "Password must be at least 8 characters.",
+      "passwordWeak": "Password must include at least one letter and one number.",
+      "confirmPasswordRequired": "Confirm password is required.",
+      "passwordMismatch": "Passwords do not match."
+    },
+    "auth": {
+      "login": {
+        "title": "Login",
+        "heading": "Welcome back",
+        "subtitle": "Sign in to continue",
+        "button": "Login",
+        "forgotPassword": "Forgot password?",
+        "createAccount": "Create account",
+        "goToSignup": "Go to signup",
+        "failed": "Unable to login. Please try again."
+      },
+      "signup": {
+        "title": "Sign up",
+        "heading": "Create account",
+        "subtitle": "Sign up to get started",
+        "button": "Sign up",
+        "haveAccount": "Already have an account? Login",
+        "backToLogin": "Back to login",
+        "failed": "Unable to sign up. Please try again."
+      },
+      "forgot": {
+        "title": "Reset password",
+        "heading": "Forgot password",
+        "subtitle": "We'll email you a reset link.",
+        "button": "Send reset link",
+        "success": "If your email exists, we sent a reset link.",
+        "failed": "Unable to request reset. Please try again."
+      }
+    },
+    "home": {
+      "title": "Home",
+      "translate": "Translate",
+      "changeTheme": "Change Theme",
+      "logout": "Logout",
+      "enableNotifications": "Enable notifications",
+      "notificationsEnabled": "Notifications enabled",
+      "notificationsDenied": "Notification permission was denied."
+    },
+    "profile": {
+      "title": "Profile"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "sessionExpired": "Your session has expired. Please log in again."
+    },
+    "network": {
+      "offline": "You're offline. Some features may not work."
     }
+  }
 }

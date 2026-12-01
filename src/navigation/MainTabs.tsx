@@ -8,6 +8,7 @@ import { FONT } from '@utils/constants';
 import { ICONS } from '@utils/icons';
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
 
@@ -20,18 +21,19 @@ export type MainTabParamList = {
 
 type TabConfig = {
   name: keyof MainTabParamList;
-  label: string;
+  labelKey: string;
   component: React.ComponentType<any>;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const TABS: TabConfig[] = [
-  { name: TAB_ROUTES.HOME, label: 'Home', component: Home },
-  { name: TAB_ROUTES.PROFILE, label: 'Profile', component: Profile },
+  { name: TAB_ROUTES.HOME, labelKey: 'tabs.home', component: Home },
+  { name: TAB_ROUTES.PROFILE, labelKey: 'tabs.profile', component: Profile },
 ];
 
 const MainTabs = () => {
+  const { t } = useTranslation();
   const { dynamicStyles, Colors } = useStyles(styles);
 
   return (
@@ -51,7 +53,7 @@ const MainTabs = () => {
           name={tab.name}
           component={tab.component}
           options={{
-            tabBarLabel: tab.label,
+            tabBarLabel: t(tab.labelKey),
             tabBarIcon: ({ color }) => (
               <View style={dynamicStyles.iconWrap}>
                 <ICONS.User width={22} height={22} color={color} />

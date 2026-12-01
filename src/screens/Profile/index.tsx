@@ -6,17 +6,20 @@ import { FONT } from '@utils/constants';
 
 import styles from './styles';
 
+import { useTranslation } from 'react-i18next';
+
 const Profile = () => {
+  const { t } = useTranslation();
   const { dynamicStyles, Layout } = useStyles(styles);
 
   return (
     <ScreenWrapper
       style={dynamicStyles.screen}
-      headerProps={{ title: 'Profile' }}
+      headerProps={{ title: t('profile.title') }}
     >
       <View style={[Layout.flex, Layout.center]}>
         <Text style={[dynamicStyles.text, { fontFamily: FONT.MEDIUM }]}>
-          Profile
+          {t('profile.title')}
         </Text>
       </View>
     </ScreenWrapper>

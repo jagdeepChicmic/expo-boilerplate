@@ -13,9 +13,9 @@ import Button from '@components/Button';
 import Input from '@components/Input';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
-import { ROUTES } from '../../navigation/constants';
-import { RootStackParamList } from '../../navigation/types';
-import { loginUser } from '@redux/CommonReducer';
+import { ROUTES } from '@navigation/constants';
+import { RootStackParamList } from '@navigation/types';
+import { signIn } from '@redux/CommonReducer';
 import { useSignupMutation } from '@redux/ApiReducer';
 import { useAppDispatch } from '@redux/store';
 import { FONT } from '@utils/constants';
@@ -24,10 +24,12 @@ import {
   sanitizeEmail,
   sanitizeName,
   sanitizePassword,
+  validateEmail,
   validatePassword,
 } from '@utils/validation';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
 
@@ -35,6 +37,7 @@ type Props = NativeStackScreenProps<RootStackParamList, ROUTES.SIGNUP>;
 
 const SignupScreen = ({ navigation }: Props) => {
   const { dynamicStyles, Layout, Colors } = useStyles(styles);
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [signup, { isLoading }] = useSignupMutation();
 
@@ -53,33 +56,30 @@ const SignupScreen = ({ navigation }: Props) => {
   const nameError = useMemo(() => {
     if (!touched.name) return undefined;
     const n = sanitizeName(name);
-    if (!n) return 'Name is required.';
-    return undefined;
-  }, [name, touched.name]);
+    return n ? undefined : t('validation.nameRequired');
+  }, [name, touched.name, t]);
 
   const emailError = useMemo(() => {
     if (!touched.email) return undefined;
-    const e = sanitizeEmail(email);
-    if (!e) return 'Email is required.';
-    if (!isValidEmail(e)) return 'Enter a valid email.';
-    return undefined;
-  }, [email, touched.email]);
+    const key = validateEmail(email);
+    return key ? t(key) : undefined;
+  }, [email, touched.email, t]);
 
   const passwordError = useMemo(() => {
     if (!touched.password) return undefined;
     const p = sanitizePassword(password);
-    if (!p) return 'Password is required.';
-    return validatePassword(p);
-  }, [password, touched.password]);
+    const key = !p ? 'validation.passwordRequired' : validatePassword(p);
+    return key ? t(key) : undefined;
+  }, [password, touched.password, t]);
 
   const confirmPasswordError = useMemo(() => {
     if (!touched.confirmPassword) return undefined;
     const p = sanitizePassword(password);
     const c = sanitizePassword(confirmPassword);
-    if (!c) return 'Confirm password is required.';
-    if (p !== c) return 'Passwords do not match.';
+    if (!c) return t('validation.confirmPasswordRequired');
+    if (p !== c) return t('validation.passwordMismatch');
     return undefined;
-  }, [confirmPassword, password, touched.confirmPassword]);
+  }, [confirmPassword, password, touched.confirmPassword, t]);
 
   const canSubmit = useMemo(() => {
     const n = sanitizeName(name);
@@ -115,14 +115,13 @@ const SignupScreen = ({ navigation }: Props) => {
     try {
       const res = await signup({ name: n, email: e, password: p }).unwrap();
       if (res?.token) {
-        dispatch(loginUser({ token: res.token, user: res.user }));
+        await dispatch(signIn({ token: res.token, user: res.user })).unwrap();
         return;
       }
       navigation.navigate(ROUTES.LOGIN);
     } catch (err) {
       const message =
-        (err as { message?: string })?.message ||
-        'Unable to sign up. Please try again.';
+        (err as { message?: string })?.message || t('auth.signup.failed');
       setSubmitError(message);
     }
   };
@@ -130,7 +129,7 @@ const SignupScreen = ({ navigation }: Props) => {
   return (
     <ScreenWrapper
       style={dynamicStyles.screen}
-      headerProps={{ title: 'Sign up' }}
+      headerProps={{ title: t('auth.signup.title') }}
     >
       <Pressable
         style={Layout.flex}
@@ -143,18 +142,18 @@ const SignupScreen = ({ navigation }: Props) => {
         >
           <View style={dynamicStyles.card}>
             <Text style={[dynamicStyles.title, { fontFamily: FONT.BOLD }]}>
-              Create account
+              {t('auth.signup.heading')}
             </Text>
             <Text
               style={[dynamicStyles.subtitle, { fontFamily: FONT.REGULAR }]}
             >
-              Sign up to get started
+              {t('auth.signup.subtitle')}
             </Text>
 
             <View style={dynamicStyles.form}>
               <Input
-                accessibilityLabel="Name"
-                label="Name"
+                accessibilityLabel={t('fields.name')}
+                label={t('fields.name')}
                 value={name}
                 onChangeText={text => {
                   setName(text);
@@ -165,12 +164,12 @@ const SignupScreen = ({ navigation }: Props) => {
                 textContentType="name"
                 returnKeyType="next"
                 error={nameError}
-                placeholder="Your name"
+                placeholder={t('fields.namePlaceholder')}
               />
 
               <Input
-                accessibilityLabel="Email"
-                label="Email"
+                accessibilityLabel={t('fields.email')}
+                label={t('fields.email')}
                 value={email}
                 onChangeText={text => {
                   setEmail(text);
@@ -183,12 +182,12 @@ const SignupScreen = ({ navigation }: Props) => {
                 autoComplete="email"
                 returnKeyType="next"
                 error={emailError}
-                placeholder="you@example.com"
+                placeholder={t('fields.emailPlaceholder')}
               />
 
               <Input
-                accessibilityLabel="Password"
-                label="Password"
+                accessibilityLabel={t('fields.password')}
+                label={t('fields.password')}
                 value={password}
                 onChangeText={text => {
                   setPassword(text);
@@ -200,12 +199,12 @@ const SignupScreen = ({ navigation }: Props) => {
                 autoComplete="password-new"
                 returnKeyType="next"
                 error={passwordError}
-                placeholder="Create a password"
+                placeholder={t('fields.newPasswordPlaceholder')}
               />
 
               <Input
-                accessibilityLabel="Confirm password"
-                label="Confirm password"
+                accessibilityLabel={t('fields.confirmPassword')}
+                label={t('fields.confirmPassword')}
                 value={confirmPassword}
                 onChangeText={text => {
                   setConfirmPassword(text);
@@ -218,7 +217,7 @@ const SignupScreen = ({ navigation }: Props) => {
                 textContentType="newPassword"
                 returnKeyType="done"
                 error={confirmPasswordError}
-                placeholder="Re-enter password"
+                placeholder={t('fields.confirmPasswordPlaceholder')}
               />
 
               {!!submitError && (
@@ -231,22 +230,22 @@ const SignupScreen = ({ navigation }: Props) => {
               )}
 
               <Button
-                title="Sign up"
+                title={t('auth.signup.button')}
                 onPress={onSubmit}
                 loading={isLoading}
                 disabled={!canSubmit}
-                accessibilityLabel="Sign up"
+                accessibilityLabel={t('auth.signup.button')}
               />
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Back to login"
+                accessibilityLabel={t('auth.signup.backToLogin')}
                 onPress={() => navigation.navigate(ROUTES.LOGIN)}
                 disabled={isLoading}
                 style={dynamicStyles.bottomLink}
               >
                 <Text style={[dynamicStyles.link, { fontFamily: FONT.MEDIUM }]}>
-                  Already have an account? Login
+                  {t('auth.signup.haveAccount')}
                 </Text>
               </Pressable>
             </View>
