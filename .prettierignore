@@ -6,3 +6,4 @@ coverage
 yarn.lock
 .expo
 dist
+scripts/security

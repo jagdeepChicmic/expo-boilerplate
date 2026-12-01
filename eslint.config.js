@@ -14,6 +14,7 @@ module.exports = defineConfig([
     'android/',
     'assets/',
     '.scannerwork/',
+    'scripts/security/', // vendored security-kit: keep byte-identical to the kit
   ]),
   expoConfig,
   eslintPluginPrettierRecommended,
