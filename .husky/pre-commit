@@ -1,2 +1,4 @@
 #!/bin/sh
-yarn lint
+yarn lint-staged
+yarn security:check
+yarn typecheck

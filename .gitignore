@@ -41,3 +41,5 @@ yarn-error.*
 ios
 android
 .env
+# test coverage output
+coverage/
