@@ -23,7 +23,7 @@ export const FONT = {
 };
 
 export const preloadFonts = async () => {
-  loadAsync({
+  await loadAsync({
     [FONT.LIGHT]: require('@assets/fonts/SignikaNegative-Light.ttf'),
     [FONT.REGULAR]: require('@assets/fonts/SignikaNegative-Regular.ttf'),
     [FONT.MEDIUM]: require('@assets/fonts/SignikaNegative-Medium.ttf'),

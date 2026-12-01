@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useState } from 'react';
+import { ComponentRef, forwardRef, useMemo, useState } from 'react';
 
 import {
   AccessibilityProps,
@@ -27,7 +27,7 @@ export type InputProps = Omit<
     inputStyle?: StyleProp<TextStyle>;
   };
 
-const Input = forwardRef<TextInput, InputProps>(
+const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(
   (
     { label, error, containerStyle, inputStyle, editable = true, ...props },
     ref,
