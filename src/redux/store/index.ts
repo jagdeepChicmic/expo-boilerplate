@@ -22,8 +22,11 @@ const commonPersistConfig = {
   // MMKV is synchronous, so the 5s "storage is hanging" safety timer is
   // unnecessary (and its un-cleared timer keeps Jest from exiting).
   timeout: 0,
-  // The token lives in expo-secure-store only.
-  blacklist: ['userToken', 'isAuthReady'],
+  // Only non-sensitive UI preferences are persisted. The auth token lives in
+  // expo-secure-store, and user profile data is deliberately NOT stored at
+  // rest - fetch it with RTK Query after startup. Add keys here if your app
+  // needs more (never secrets).
+  whitelist: ['theme'],
 };
 
 const reducers = combineReducers({

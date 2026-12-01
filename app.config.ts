@@ -3,9 +3,9 @@ import packageJson from './package.json';
 import type { ExpoConfig } from 'expo/config';
 
 // ---- Project identity (updated by `yarn rename`) --------------------------
-const APP_NAME = 'expo-boilerplate';
+const APP_NAME = 'Expo Boilerplate';
 const APP_SLUG = 'expo-boilerplate';
-const BUNDLE_ID_BASE = 'com.anonymous.expoboilerplate';
+const BUNDLE_ID_BASE = 'com.chicmic.expoboilerplate';
 // ---------------------------------------------------------------------------
 
 type Variant = 'development' | 'staging' | 'production';

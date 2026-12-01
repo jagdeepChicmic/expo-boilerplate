@@ -133,6 +133,8 @@ Metro resolves them natively; `package.json → jest.moduleNameMapper` mirrors t
 - Requests send `Authorization: Bearer <token>`. A **401 while logged in** clears the secure token, logs the user out and
   shows a toast; a 401 on the login request itself (bad credentials) does not.
 - MMKV (`src/storage/mmkv.ts`) is for non-sensitive data only (theme, language, cached UI state).
+- `redux-persist` stores **only the theme** (`whitelist: ['theme']` in `src/redux/store/index.ts`). User profile data is
+  intentionally not persisted: fetch it with RTK Query after startup, or add keys to the whitelist (never secrets).
 
 ## Localization
 
