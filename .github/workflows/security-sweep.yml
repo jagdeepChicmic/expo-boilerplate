@@ -97,7 +97,7 @@ jobs:
     # --push-sweep long-lived limits the push trigger to the long-lived branches.
     if: >-
       github.event_name != 'push'
-      || contains(fromJSON('["update/boilerplate"]'), github.ref_name)
+      || contains(fromJSON('["main"]'), github.ref_name)
       || github.event.forced
       || github.event.created
       || endsWith(format('{0}', github.run_number), '0')
