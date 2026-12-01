@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   Keyboard,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import Button from '@components/Button';
-import Input from '@components/Input';
+import FormInput from '@components/FormInput';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
 import { ROUTES } from '@navigation/constants';
@@ -19,15 +19,11 @@ import { signIn } from '@redux/CommonReducer';
 import { useLoginMutation } from '@redux/ApiReducer';
 import { useAppDispatch } from '@redux/store';
 import { FONT } from '@utils/constants';
-import {
-  isValidEmail,
-  sanitizeEmail,
-  sanitizePassword,
-  validateEmail,
-  validatePassword,
-} from '@utils/validation';
+import { LoginForm, loginSchema } from '@utils/schemas';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
@@ -40,51 +36,27 @@ const LoginScreen = ({ navigation }: Props) => {
   const dispatch = useAppDispatch();
   const [login, { isLoading }] = useLoginMutation();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
-  const [touched, setTouched] = useState<{
-    email?: boolean;
-    password?: boolean;
-  }>({});
+  const { control, handleSubmit, formState } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
+    defaultValues: { email: '', password: '' },
+  });
 
-  const emailError = useMemo(() => {
-    if (!touched.email) return undefined;
-    const key = validateEmail(email);
-    return key ? t(key) : undefined;
-  }, [email, touched.email, t]);
-
-  const passwordError = useMemo(() => {
-    if (!touched.password) return undefined;
-    const p = sanitizePassword(password);
-    const key = !p ? 'validation.passwordRequired' : validatePassword(p);
-    return key ? t(key) : undefined;
-  }, [password, touched.password, t]);
-
-  const canSubmit = useMemo(() => {
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
-    return !!e && isValidEmail(e) && !!p && !validatePassword(p);
-  }, [email, password]);
-
-  const onSubmit = async () => {
+  const onSubmit = handleSubmit(async values => {
     Keyboard.dismiss();
     setSubmitError(undefined);
-    setTouched({ email: true, password: true });
-    if (!canSubmit || isLoading) return;
-
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
+    if (isLoading) return;
 
     try {
-      const res = await login({ email: e, password: p }).unwrap();
+      const res = await login(values).unwrap();
       await dispatch(signIn({ token: res.token, user: res.user })).unwrap();
     } catch (err) {
       const message =
         (err as { message?: string })?.message || t('auth.login.failed');
       setSubmitError(message);
     }
-  };
+  });
 
   return (
     <ScreenWrapper
@@ -111,38 +83,30 @@ const LoginScreen = ({ navigation }: Props) => {
             </Text>
 
             <View style={dynamicStyles.form}>
-              <Input
+              <FormInput
+                control={control}
+                name="email"
                 accessibilityLabel={t('fields.email')}
                 label={t('fields.email')}
-                value={email}
-                onChangeText={text => {
-                  setEmail(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, email: true }))}
+                onChangeText={() => setSubmitError(undefined)}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 returnKeyType="next"
-                error={emailError}
                 placeholder={t('fields.emailPlaceholder')}
               />
 
-              <Input
+              <FormInput
+                control={control}
+                name="password"
                 accessibilityLabel={t('fields.password')}
                 label={t('fields.password')}
-                value={password}
-                onChangeText={text => {
-                  setPassword(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, password: true }))}
+                onChangeText={() => setSubmitError(undefined)}
                 secureTextEntry
                 textContentType="password"
                 autoComplete="password"
                 returnKeyType="done"
-                error={passwordError}
                 placeholder={t('fields.passwordPlaceholder')}
               />
 
@@ -159,7 +123,7 @@ const LoginScreen = ({ navigation }: Props) => {
                 title={t('auth.login.button')}
                 onPress={onSubmit}
                 loading={isLoading}
-                disabled={!canSubmit}
+                disabled={!formState.isValid}
                 accessibilityLabel={t('auth.login.button')}
               />
 

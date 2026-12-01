@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   Keyboard,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import Button from '@components/Button';
-import Input from '@components/Input';
+import FormInput from '@components/FormInput';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useStyles from '@hooks/useStyles';
 import { ROUTES } from '@navigation/constants';
@@ -19,16 +19,11 @@ import { signIn } from '@redux/CommonReducer';
 import { useSignupMutation } from '@redux/ApiReducer';
 import { useAppDispatch } from '@redux/store';
 import { FONT } from '@utils/constants';
-import {
-  isValidEmail,
-  sanitizeEmail,
-  sanitizeName,
-  sanitizePassword,
-  validateEmail,
-  validatePassword,
-} from '@utils/validation';
+import { SignupForm, signupSchema } from '@utils/schemas';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import styles from './styles';
@@ -41,79 +36,20 @@ const SignupScreen = ({ navigation }: Props) => {
   const dispatch = useAppDispatch();
   const [signup, { isLoading }] = useSignupMutation();
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [submitError, setSubmitError] = useState<string | undefined>(undefined);
-  const [touched, setTouched] = useState<{
-    name?: boolean;
-    email?: boolean;
-    password?: boolean;
-    confirmPassword?: boolean;
-  }>({});
+  const { control, handleSubmit, formState } = useForm<SignupForm>({
+    resolver: zodResolver(signupSchema),
+    mode: 'onTouched',
+    defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
+  });
 
-  const nameError = useMemo(() => {
-    if (!touched.name) return undefined;
-    const n = sanitizeName(name);
-    return n ? undefined : t('validation.nameRequired');
-  }, [name, touched.name, t]);
-
-  const emailError = useMemo(() => {
-    if (!touched.email) return undefined;
-    const key = validateEmail(email);
-    return key ? t(key) : undefined;
-  }, [email, touched.email, t]);
-
-  const passwordError = useMemo(() => {
-    if (!touched.password) return undefined;
-    const p = sanitizePassword(password);
-    const key = !p ? 'validation.passwordRequired' : validatePassword(p);
-    return key ? t(key) : undefined;
-  }, [password, touched.password, t]);
-
-  const confirmPasswordError = useMemo(() => {
-    if (!touched.confirmPassword) return undefined;
-    const p = sanitizePassword(password);
-    const c = sanitizePassword(confirmPassword);
-    if (!c) return t('validation.confirmPasswordRequired');
-    if (p !== c) return t('validation.passwordMismatch');
-    return undefined;
-  }, [confirmPassword, password, touched.confirmPassword, t]);
-
-  const canSubmit = useMemo(() => {
-    const n = sanitizeName(name);
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
-    const c = sanitizePassword(confirmPassword);
-    return (
-      !!n &&
-      !!e &&
-      isValidEmail(e) &&
-      !!p &&
-      !validatePassword(p) &&
-      !!c &&
-      p === c
-    );
-  }, [confirmPassword, email, name, password]);
-
-  const onSubmit = async () => {
+  const onSubmit = handleSubmit(async ({ name, email, password }) => {
     Keyboard.dismiss();
     setSubmitError(undefined);
-    setTouched({
-      name: true,
-      email: true,
-      password: true,
-      confirmPassword: true,
-    });
-    if (!canSubmit || isLoading) return;
-
-    const n = sanitizeName(name);
-    const e = sanitizeEmail(email);
-    const p = sanitizePassword(password);
+    if (isLoading) return;
 
     try {
-      const res = await signup({ name: n, email: e, password: p }).unwrap();
+      const res = await signup({ name, email, password }).unwrap();
       if (res?.token) {
         await dispatch(signIn({ token: res.token, user: res.user })).unwrap();
         return;
@@ -124,7 +60,7 @@ const SignupScreen = ({ navigation }: Props) => {
         (err as { message?: string })?.message || t('auth.signup.failed');
       setSubmitError(message);
     }
-  };
+  });
 
   return (
     <ScreenWrapper
@@ -151,72 +87,54 @@ const SignupScreen = ({ navigation }: Props) => {
             </Text>
 
             <View style={dynamicStyles.form}>
-              <Input
+              <FormInput
+                control={control}
+                name="name"
                 accessibilityLabel={t('fields.name')}
                 label={t('fields.name')}
-                value={name}
-                onChangeText={text => {
-                  setName(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, name: true }))}
+                onChangeText={() => setSubmitError(undefined)}
                 autoCapitalize="words"
                 textContentType="name"
                 returnKeyType="next"
-                error={nameError}
                 placeholder={t('fields.namePlaceholder')}
               />
 
-              <Input
+              <FormInput
+                control={control}
+                name="email"
                 accessibilityLabel={t('fields.email')}
                 label={t('fields.email')}
-                value={email}
-                onChangeText={text => {
-                  setEmail(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, email: true }))}
+                onChangeText={() => setSubmitError(undefined)}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 returnKeyType="next"
-                error={emailError}
                 placeholder={t('fields.emailPlaceholder')}
               />
 
-              <Input
+              <FormInput
+                control={control}
+                name="password"
                 accessibilityLabel={t('fields.password')}
                 label={t('fields.password')}
-                value={password}
-                onChangeText={text => {
-                  setPassword(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() => setTouched(t => ({ ...t, password: true }))}
+                onChangeText={() => setSubmitError(undefined)}
                 secureTextEntry
                 textContentType="newPassword"
                 autoComplete="password-new"
                 returnKeyType="next"
-                error={passwordError}
                 placeholder={t('fields.newPasswordPlaceholder')}
               />
 
-              <Input
+              <FormInput
+                control={control}
+                name="confirmPassword"
                 accessibilityLabel={t('fields.confirmPassword')}
                 label={t('fields.confirmPassword')}
-                value={confirmPassword}
-                onChangeText={text => {
-                  setConfirmPassword(text);
-                  setSubmitError(undefined);
-                }}
-                onBlur={() =>
-                  setTouched(t => ({ ...t, confirmPassword: true }))
-                }
+                onChangeText={() => setSubmitError(undefined)}
                 secureTextEntry
                 textContentType="newPassword"
                 returnKeyType="done"
-                error={confirmPasswordError}
                 placeholder={t('fields.confirmPasswordPlaceholder')}
               />
 
@@ -233,7 +151,7 @@ const SignupScreen = ({ navigation }: Props) => {
                 title={t('auth.signup.button')}
                 onPress={onSubmit}
                 loading={isLoading}
-                disabled={!canSubmit}
+                disabled={!formState.isValid}
                 accessibilityLabel={t('auth.signup.button')}
               />
 
