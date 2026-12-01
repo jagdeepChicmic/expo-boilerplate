@@ -34,8 +34,11 @@ const call = async () => {
 };
 
 describe('api 401 handling', () => {
-  afterAll(() => {
+  afterAll(async () => {
     store.dispatch(protectedApi.util.resetApiState());
+    // RTK batches subscriber notifications with requestAnimationFrame; let it
+    // flush so nothing fires after the Jest environment is torn down.
+    await new Promise(resolve => setTimeout(resolve, 50));
   });
 
   beforeEach(async () => {
