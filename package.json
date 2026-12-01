@@ -22,7 +22,9 @@
     "sonar:up": "docker compose up -d",
     "sonar:down": "docker compose down",
     "sonar:scan": "yarn test:ci && sonar-scanner-npm",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "secrets:scan": "gitleaks git --redact --no-banner --verbose .",
+    "secrets:scan:staged": "sh scripts/secrets-scan-staged.sh"
   },
   "dependencies": {
     "@react-native-community/netinfo": "12.0.1",

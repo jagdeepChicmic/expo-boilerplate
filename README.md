@@ -53,10 +53,11 @@ yarn start
 | `yarn format` / `yarn format:check`              | Prettier                                                 |
 | `yarn doctor`                                    | `expo-doctor` dependency / config health check           |
 | `yarn security:check`                            | Scan config files for hidden or obfuscated code          |
+| `yarn secrets:scan` / `secrets:scan:staged`      | gitleaks over the full git history / over staged changes |
 | `yarn rename`                                    | Rename the project (see below)                           |
 | `yarn sonar:up` / `sonar:scan` / `sonar:down`    | Local SonarQube (see below)                              |
 
-Git hooks (Husky): **pre-commit** → lint-staged + security check + typecheck · **commit-msg** → Conventional Commits · **pre-push** → tests.
+Git hooks (Husky): **pre-commit** → lint-staged + security check + gitleaks + typecheck · **commit-msg** → Conventional Commits · **pre-push** → tests.
 
 ## Environment variables & app variants
 
@@ -171,6 +172,9 @@ Data is kept in Docker volumes. Change the default DB credentials in `.env` if y
 
 - `yarn security:check` fails on very long lines and on `global[...]`, `eval`, `new Function`, `child_process` in root
   config files. It runs in pre-commit and CI.
+- **Secret scanning:** [gitleaks](https://github.com/gitleaks/gitleaks) runs in pre-commit (staged changes) and in the
+  `Secret scan` GitHub workflow (full history, on every push/PR and weekly). Install locally with `brew install gitleaks`;
+  without it the hook only warns and CI still enforces. Configure allowlists in `.gitleaks.toml`.
 - CI runs `yarn audit`; `package.json → resolutions` pins patched `minimatch` / `glob`.
 - Never commit `.env`, keystores or tokens. `EXPO_PUBLIC_*` values are public.
 
