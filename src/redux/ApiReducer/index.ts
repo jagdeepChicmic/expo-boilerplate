@@ -1,3 +1,5 @@
+import type { User } from '../CommonReducer/slice';
+
 import api from '@redux/store/api';
 
 const authApi = api.injectEndpoints({
@@ -45,7 +47,7 @@ export type LoginRequest = {
 
 export type LoginResponse = {
   token: string;
-  user?: unknown;
+  user?: User;
 };
 
 export type SignupRequest = {
@@ -56,7 +58,7 @@ export type SignupRequest = {
 
 export type SignupResponse = {
   token?: string;
-  user?: unknown;
+  user?: User;
   message?: string;
 };
 

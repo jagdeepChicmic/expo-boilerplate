@@ -1,6 +1,11 @@
 import { API_BASE_URL } from '@utils/constants';
 
-import { RootState } from '../store';
+import { signOut } from '../CommonReducer';
+
+import i18n from '@localization';
+import { showToast } from '@utils/toast';
+
+import type { RootState } from '../store';
 
 import {
   BaseQueryFn,
@@ -9,12 +14,11 @@ import {
   fetchBaseQuery,
   FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
-// your real baseQuery (wrapped for 401 handling)
 const baseQuery = fetchBaseQuery({
   baseUrl: API_BASE_URL,
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).common.userToken;
-    if (token) headers.set('authorization', `${token}`);
+    if (token) headers.set('authorization', `Bearer ${token}`);
     return headers;
   },
 });
@@ -29,14 +33,16 @@ const baseQueryWithInterceptor: BaseQueryFn<
   if ('error' in result) {
     const status = result?.error?.status;
     const errorData = result?.error?.data as
-      | { message?: string; error?: string }
-      | undefined;
+      { message?: string; error?: string } | undefined;
 
-    if (status === 401) {
-      // Handle unauthorized access
-      console.error('Unauthorized access');
-    } else {
-      console.error(
+    const hasSession = !!(api.getState() as RootState).common.userToken;
+
+    if (status === 401 && hasSession) {
+      // Token expired/revoked: clear it and send the user back to login.
+      await api.dispatch(signOut());
+      showToast('error', i18n.t('errors.sessionExpired'));
+    } else if (__DEV__) {
+      console.warn(
         `API Error: ${status} - ${errorData?.message || errorData?.error}`,
       );
     }
